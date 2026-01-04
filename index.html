@@ -1,0 +1,534 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Pendientes del Día ☁️</title>
+    
+    <!-- React y ReactDOM -->
+    <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+    <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+    
+    <!-- Babel para traducir JSX -->
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- Configuración de Tailwind (Paleta Celeste) -->
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        sky: { 50: '#f0f9ff', 100: '#e0f2fe', 200: '#bae6fd', 300: '#7dd3fc', 400: '#38bdf8', 500: '#0ea5e9', 600: '#0284c7', 900: '#0c4a6e' },
+                        blue: { 50: '#eff6ff', 100: '#dbeafe', 800: '#1e40af', 900: '#1e3a8a' }
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
+        .custom-scrollbar::-webkit-scrollbar { width: 6px; }
+        .custom-scrollbar::-webkit-scrollbar-track { background: #e0f2fe; }
+        .custom-scrollbar::-webkit-scrollbar-thumb { background: #7dd3fc; border-radius: 10px; }
+        .custom-scrollbar::-webkit-scrollbar-thumb:hover { background: #38bdf8; }
+        
+        @keyframes float {
+            0% { transform: translateY(0px); }
+            50% { transform: translateY(-5px); }
+            100% { transform: translateY(0px); }
+        }
+        .animate-float { animation: float 3s ease-in-out infinite; }
+    </style>
+</head>
+<body class="bg-sky-50 text-slate-700 min-h-screen">
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState, useEffect } = React;
+
+        // --- ICONOS SVG ---
+        const Icon = ({ path, className, size = 24, fill = "none" }) => (
+            <svg xmlns="http://www.w3.org/2000/svg" width={size} height={size} viewBox="0 0 24 24" fill={fill} stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}>
+                {path}
+            </svg>
+        );
+
+        const Icons = {
+            Cloud: (props) => <Icon {...props} path={<path d="M17.5 19c0-1.7-1.3-3-3-3h-11a4 4 0 1 1 0-8c0 .2 0 .5.1.7C4.4 7.2 6.1 6 8 6a4.5 4.5 0 0 1 4.4 4c.4-.2.9-.2 1.3-.2 2.4 0 4.3 1.7 4.3 4a3 3 0 0 1-.5 1.7" />} />,
+            Star: (props) => <Icon {...props} path={<polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" />} />,
+            List: (props) => <Icon {...props} path={<><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></>} />,
+            RotateCcw: (props) => <Icon {...props} path={<path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 12" />} />,
+            Trash2: (props) => <Icon {...props} path={<><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/><line x1="10" x2="10" y1="11" y2="17"/><line x1="14" x2="14" y1="11" y2="17"/></>} />,
+            Plus: (props) => <Icon {...props} path={<><path d="M5 12h14"/><path d="M12 5v14"/></>} />,
+            CheckCircle: (props) => <Icon {...props} path={<><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></>} />,
+            Circle: (props) => <Icon {...props} path={<circle cx="12" cy="12" r="10"/>} />,
+            Trophy: (props) => <Icon {...props} path={<><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/></>} />,
+            FolderPlus: (props) => <Icon {...props} path={<><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/><line x1="12" y1="11" x2="12" y2="17"/><line x1="9" y1="14" x2="15" y2="14"/></>} />
+        };
+
+        // --- COMPONENTE PRINCIPAL ---
+        function App() {
+            // --- ESTADO ---
+            const [points, setPoints] = useState(() => {
+                const saved = localStorage.getItem('sky_token_points');
+                return saved ? JSON.parse(saved) : 0;
+            });
+
+            // Tareas ahora tienen propiedad 'category'
+            const [tasks, setTasks] = useState(() => {
+                const saved = localStorage.getItem('sky_token_tasks');
+                return saved ? JSON.parse(saved) : [];
+            });
+
+            const [rewards, setRewards] = useState(() => {
+                const saved = localStorage.getItem('sky_token_rewards');
+                return saved ? JSON.parse(saved) : [];
+            });
+
+            // Categorías disponibles
+            const [categories, setCategories] = useState(() => {
+                const saved = localStorage.getItem('sky_token_categories');
+                return saved ? JSON.parse(saved) : ['General', 'Trabajo', 'Casa'];
+            });
+
+            // Entradas
+            const [bulkText, setBulkText] = useState('');
+            const [selectedCategory, setSelectedCategory] = useState('General'); // Categoría para nuevas tareas
+            const [newCategoryName, setNewCategoryName] = useState('');
+            const [showNewCatInput, setShowNewCatInput] = useState(false);
+            
+            const [newReward, setNewReward] = useState('');
+            const [newRewardCost, setNewRewardCost] = useState(10);
+
+            // --- PERSISTENCIA ---
+            useEffect(() => {
+                localStorage.setItem('sky_token_points', JSON.stringify(points));
+                localStorage.setItem('sky_token_tasks', JSON.stringify(tasks));
+                localStorage.setItem('sky_token_rewards', JSON.stringify(rewards));
+                localStorage.setItem('sky_token_categories', JSON.stringify(categories));
+            }, [points, tasks, rewards, categories]);
+
+            // --- LÓGICA ---
+            const handleBulkAdd = (e) => {
+                e.preventDefault();
+                if (!bulkText.trim()) return;
+                
+                const lines = bulkText.split(/\n/).filter(line => line.trim() !== '');
+                
+                const newTasks = lines.map(line => ({
+                    id: Date.now() + Math.random(),
+                    title: line.trim(),
+                    points: 1,
+                    completed: false,
+                    category: selectedCategory
+                }));
+                
+                setTasks([...tasks, ...newTasks]);
+                setBulkText('');
+            };
+
+            const handleAddCategory = (e) => {
+                e.preventDefault();
+                if (!newCategoryName.trim()) return;
+                if (!categories.includes(newCategoryName)) {
+                    setCategories([...categories, newCategoryName]);
+                    setSelectedCategory(newCategoryName); // Auto-seleccionar la nueva
+                }
+                setNewCategoryName('');
+                setShowNewCatInput(false);
+            };
+
+            const deleteCategory = (catToDelete) => {
+                if (catToDelete === 'General') {
+                    alert('No se puede borrar la categoría General.');
+                    return;
+                }
+                // Verificar si hay tareas en esa categoría
+                const hasTasks = tasks.some(t => t.category === catToDelete);
+                if (hasTasks) {
+                    if(!confirm(`La categoría "${catToDelete}" tiene tareas. ¿Quieres borrarla y mover sus tareas a "General"?`)) return;
+                    // Mover tareas a General
+                    setTasks(tasks.map(t => t.category === catToDelete ? { ...t, category: 'General' } : t));
+                }
+                setCategories(categories.filter(c => c !== catToDelete));
+                if (selectedCategory === catToDelete) setSelectedCategory('General');
+            };
+
+            const handleAddReward = (e) => {
+                e.preventDefault();
+                if (!newReward.trim()) return;
+
+                const reward = {
+                    id: Date.now(),
+                    title: newReward,
+                    cost: parseInt(newRewardCost)
+                };
+
+                setRewards([...rewards, reward]);
+                setNewReward('');
+                setNewRewardCost(10);
+            };
+
+            const toggleTask = (id) => {
+                setTasks(tasks.map(task => {
+                    if (task.id === id) {
+                        if (task.completed) {
+                            setPoints(prev => Math.max(0, prev - 1));
+                        } else {
+                            setPoints(prev => prev + 1);
+                        }
+                        return { ...task, completed: !task.completed };
+                    }
+                    return task;
+                }));
+            };
+
+            const deleteTask = (id) => {
+                setTasks(tasks.filter(t => t.id !== id));
+            };
+
+            const deleteReward = (id) => {
+                setRewards(rewards.filter(r => r.id !== id));
+            };
+
+            const redeemReward = (reward) => {
+                if (points >= reward.cost) {
+                    if (confirm(`¿Canjear "${reward.title}" por ${reward.cost} puntos? ☁️`)) {
+                        setPoints(prev => prev - reward.cost);
+                    }
+                }
+            };
+
+            const resetDailyTasks = () => {
+                if (confirm("¿Reiniciar el día? Las tareas volverán a pendientes.")) {
+                    setTasks(tasks.map(t => ({ ...t, completed: false })));
+                }
+            };
+
+            const clearAllTasks = () => {
+                if (confirm("¿Borrar TODAS las tareas de la lista?")) {
+                    setTasks([]);
+                }
+            };
+
+            // --- AGRUPACIÓN Y ORDENAMIENTO ---
+            // 1. Separar completadas y pendientes
+            const pendingTasks = tasks.filter(t => !t.completed);
+            const completedTasks = tasks.filter(t => t.completed);
+
+            // 2. Agrupar pendientes por categoría
+            // Obtener categorías únicas que tienen tareas pendientes O usar todas las categorías si queremos mostrar secciones vacías (mejor solo las que tienen tareas para no ensuciar)
+            // Vamos a iterar sobre la lista de categorías definida por el usuario para mantener el orden
+            
+            // --- RENDERIZADO (UI) ---
+            return (
+                <div className="pb-20">
+                    {/* Header Decorativo Celeste */}
+                    <div className="bg-gradient-to-br from-sky-400 to-blue-600 pb-20 pt-10 px-6 shadow-lg rounded-b-[2.5rem]">
+                        <div className="max-w-4xl mx-auto flex flex-col md:flex-row justify-between items-center text-white">
+                            <div className="text-center md:text-left mb-6 md:mb-0 animate-float">
+                                <h1 className="text-4xl font-black tracking-tight flex items-center justify-center md:justify-start gap-3 drop-shadow-md">
+                                    <Icons.Cloud className="text-white" fill="white" size={40} />
+                                    Pendientes del Día
+                                </h1>
+                                <p className="text-sky-100 mt-2 font-medium opacity-90">Organiza tus metas y gana recompensas 🌟</p>
+                            </div>
+                            
+                            <div className="bg-white/10 backdrop-blur-md rounded-2xl p-4 flex flex-col items-center border border-white/20 shadow-xl transform hover:scale-105 transition-transform duration-300">
+                                <span className="text-xs uppercase tracking-widest text-sky-100 font-bold mb-1">Mis Puntos</span>
+                                <div className="text-5xl font-black text-white flex items-center gap-2 drop-shadow-sm">
+                                    <Icons.Star className="text-yellow-300" fill="currentColor" size={32} />
+                                    {points}
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div className="max-w-5xl mx-auto px-4 -mt-12 grid grid-cols-1 lg:grid-cols-3 gap-8">
+                        
+                        {/* SECCIÓN TAREAS (Izquierda - Ocupa 2 columnas) */}
+                        <div className="lg:col-span-2 space-y-6">
+                            
+                            {/* Panel de Agregar Tareas */}
+                            <div className="bg-white rounded-3xl shadow-xl border border-sky-100 overflow-hidden">
+                                <div className="bg-sky-50 p-4 border-b border-sky-100 flex justify-between items-center flex-wrap gap-2">
+                                    <h2 className="text-lg font-bold text-sky-900 flex items-center gap-2">
+                                        <Icons.Plus className="text-sky-500" />
+                                        Agregar Tareas
+                                    </h2>
+                                    
+                                    {/* Selector de Categoría + Botón Nueva Cat */}
+                                    <div className="flex items-center gap-2">
+                                        {showNewCatInput ? (
+                                            <form onSubmit={handleAddCategory} className="flex gap-1">
+                                                <input 
+                                                    autoFocus
+                                                    type="text" 
+                                                    placeholder="Nombre categoría..." 
+                                                    className="border border-sky-300 rounded-lg px-2 py-1 text-sm outline-none text-slate-600 w-32"
+                                                    value={newCategoryName}
+                                                    onChange={e => setNewCategoryName(e.target.value)}
+                                                    onBlur={() => !newCategoryName && setShowNewCatInput(false)}
+                                                />
+                                                <button type="submit" className="bg-sky-500 text-white p-1 rounded hover:bg-sky-600"><Icons.Plus size={16} /></button>
+                                            </form>
+                                        ) : (
+                                            <div className="flex items-center bg-white rounded-lg border border-sky-200 px-2 py-1 shadow-sm">
+                                                <select 
+                                                    value={selectedCategory} 
+                                                    onChange={(e) => setSelectedCategory(e.target.value)}
+                                                    className="bg-transparent text-sm font-medium text-sky-700 outline-none cursor-pointer pr-2"
+                                                >
+                                                    {categories.map(cat => <option key={cat} value={cat}>{cat}</option>)}
+                                                </select>
+                                                <button 
+                                                    onClick={() => setShowNewCatInput(true)}
+                                                    className="text-sky-400 hover:text-sky-600 ml-2 border-l border-sky-100 pl-2"
+                                                    title="Crear nueva categoría"
+                                                >
+                                                    <Icons.FolderPlus size={16} />
+                                                </button>
+                                            </div>
+                                        )}
+                                    </div>
+                                </div>
+
+                                <div className="p-4">
+                                    <form onSubmit={handleBulkAdd} className="relative">
+                                        <textarea
+                                            className="w-full bg-slate-50 border border-sky-100 rounded-2xl p-4 text-slate-700 placeholder:text-slate-400 focus:outline-none focus:border-sky-300 focus:bg-white focus:ring-2 focus:ring-sky-100 transition-all resize-none text-sm leading-relaxed"
+                                            placeholder={`Escribe o dicta tus tareas para "${selectedCategory}" aquí...&#10;Una tarea por línea...`}
+                                            rows="2"
+                                            value={bulkText}
+                                            onChange={(e) => setBulkText(e.target.value)}
+                                            onKeyDown={(e) => {
+                                                if (e.key === 'Enter' && !e.shiftKey) {
+                                                    e.preventDefault();
+                                                    handleBulkAdd(e);
+                                                }
+                                            }}
+                                        />
+                                        <button 
+                                            type="submit"
+                                            className="absolute bottom-3 right-3 bg-sky-500 text-white p-2 rounded-xl shadow-lg hover:bg-sky-600 hover:scale-105 transition-all"
+                                            disabled={!bulkText.trim()}
+                                        >
+                                            <Icons.Plus size={20} />
+                                        </button>
+                                    </form>
+                                </div>
+                            </div>
+
+                            {/* Lista de Tareas Agrupadas */}
+                            <div className="bg-white rounded-3xl shadow-xl border border-sky-100 overflow-hidden flex flex-col min-h-[400px]">
+                                <div className="bg-sky-50 p-4 border-b border-sky-100 flex justify-between items-center">
+                                    <h2 className="text-lg font-bold text-sky-900 flex items-center gap-2">
+                                        <Icons.List className="text-sky-500" />
+                                        Lista de Pendientes
+                                    </h2>
+                                    <div className="flex gap-2">
+                                        <button onClick={resetDailyTasks} className="p-2 text-sky-400 hover:text-sky-600 hover:bg-sky-100 rounded-full transition-colors" title="Reiniciar tareas">
+                                            <Icons.RotateCcw size={18} />
+                                        </button>
+                                        <button onClick={clearAllTasks} className="p-2 text-slate-300 hover:text-red-400 hover:bg-red-50 rounded-full transition-colors" title="Borrar todo">
+                                            <Icons.Trash2 size={18} />
+                                        </button>
+                                    </div>
+                                </div>
+
+                                <div className="p-2 flex-1 custom-scrollbar overflow-y-auto max-h-[600px]">
+                                    {tasks.length === 0 && (
+                                        <div className="text-center py-10 opacity-40">
+                                            <Icons.Cloud size={48} className="mx-auto text-sky-300 mb-2" />
+                                            <p className="text-slate-400 font-medium">No hay pendientes. ¡Disfruta el cielo azul!</p>
+                                        </div>
+                                    )}
+
+                                    {/* Renderizar categorías con tareas pendientes */}
+                                    {categories.map(category => {
+                                        const catTasks = pendingTasks.filter(t => (t.category || 'General') === category);
+                                        // Si no tiene tareas pendientes y no es la seleccionada, podríamos ocultarla, 
+                                        // pero vamos a mostrarla si tiene tareas.
+                                        if (catTasks.length === 0) return null;
+
+                                        return (
+                                            <div key={category} className="mb-6 px-2">
+                                                <div className="flex items-center justify-between mb-2">
+                                                    <h3 className="text-xs font-bold uppercase tracking-wider text-sky-500 bg-sky-50 px-3 py-1 rounded-full inline-block">
+                                                        {category}
+                                                    </h3>
+                                                    {category !== 'General' && (
+                                                        <button 
+                                                            onClick={() => deleteCategory(category)}
+                                                            className="text-slate-300 hover:text-red-400 text-xs"
+                                                            title="Borrar categoría"
+                                                        >
+                                                            Borrar grupo
+                                                        </button>
+                                                    )}
+                                                </div>
+                                                <div className="space-y-2">
+                                                    {catTasks.map(task => (
+                                                        <div 
+                                                            key={task.id} 
+                                                            className="group flex items-center justify-between p-3 rounded-xl border border-slate-100 hover:border-sky-300 bg-white shadow-sm hover:shadow-md transition-all duration-200"
+                                                        >
+                                                            <button 
+                                                                onClick={() => toggleTask(task.id)}
+                                                                className="flex-1 flex items-center gap-3 text-left"
+                                                            >
+                                                                <Icons.Circle className="text-sky-200 group-hover:text-sky-500 transition-colors" size={24} />
+                                                                <span className="text-slate-700 font-medium group-hover:text-sky-900 transition-colors">
+                                                                    {task.title}
+                                                                </span>
+                                                            </button>
+                                                            <div className="flex items-center gap-2">
+                                                                <button onClick={() => deleteTask(task.id)} className="text-slate-200 hover:text-red-400 opacity-0 group-hover:opacity-100 transition-opacity">
+                                                                    <Icons.Trash2 size={16} />
+                                                                </button>
+                                                            </div>
+                                                        </div>
+                                                    ))}
+                                                </div>
+                                            </div>
+                                        );
+                                    })}
+                                    
+                                    {/* Sección de tareas sin categoría (fallback) */}
+                                    {pendingTasks.filter(t => !categories.includes(t.category || 'General')).length > 0 && (
+                                        <div className="mb-6 px-2">
+                                            <h3 className="text-xs font-bold uppercase tracking-wider text-slate-400 mb-2 px-1">Sin Categoría</h3>
+                                            <div className="space-y-2">
+                                                {pendingTasks.filter(t => !categories.includes(t.category || 'General')).map(task => (
+                                                    <div key={task.id} className="group flex items-center justify-between p-3 rounded-xl border border-slate-100 hover:border-sky-300 bg-white shadow-sm">
+                                                         <button onClick={() => toggleTask(task.id)} className="flex-1 flex items-center gap-3 text-left">
+                                                            <Icons.Circle className="text-sky-200 group-hover:text-sky-500" size={24} />
+                                                            <span className="text-slate-700 font-medium">{task.title}</span>
+                                                        </button>
+                                                        <button onClick={() => deleteTask(task.id)} className="text-slate-200 hover:text-red-400 opacity-0 group-hover:opacity-100"><Icons.Trash2 size={16} /></button>
+                                                    </div>
+                                                ))}
+                                            </div>
+                                        </div>
+                                    )}
+
+                                    {/* Sección Completadas */}
+                                    {completedTasks.length > 0 && (
+                                        <div className="mt-8 px-2 border-t border-slate-100 pt-4">
+                                            <h3 className="text-xs font-bold uppercase tracking-wider text-slate-400 mb-3 flex items-center gap-2">
+                                                <Icons.CheckCircle size={14} /> Completadas ({completedTasks.length})
+                                            </h3>
+                                            <div className="space-y-1 opacity-60 hover:opacity-100 transition-opacity">
+                                                {completedTasks.map(task => (
+                                                     <div key={task.id} className="flex items-center justify-between p-2 rounded-lg bg-slate-50">
+                                                        <button onClick={() => toggleTask(task.id)} className="flex-1 flex items-center gap-3 text-left">
+                                                            <Icons.CheckCircle className="text-green-500" fill="#dcfce7" size={20} />
+                                                            <span className="text-slate-500 line-through text-sm">{task.title}</span>
+                                                        </button>
+                                                        <button onClick={() => deleteTask(task.id)} className="text-slate-300 hover:text-red-400"><Icons.Trash2 size={14} /></button>
+                                                     </div>
+                                                ))}
+                                            </div>
+                                        </div>
+                                    )}
+
+                                </div>
+                            </div>
+                        </div>
+
+                        {/* SECCIÓN RECOMPENSAS (Derecha) */}
+                        <div className="bg-white rounded-3xl shadow-xl border border-sky-100 overflow-hidden flex flex-col h-fit">
+                            <div className="bg-sky-50 p-5 border-b border-sky-100">
+                                <h2 className="text-lg font-bold text-sky-900 flex items-center gap-2">
+                                    <Icons.Trophy className="text-yellow-500" />
+                                    Premios
+                                </h2>
+                            </div>
+
+                            <div className="p-5">
+                                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-1 gap-3 mb-6">
+                                    {rewards.map(reward => {
+                                        const canAfford = points >= reward.cost;
+                                        return (
+                                            <button
+                                                key={reward.id} 
+                                                onClick={() => canAfford && redeemReward(reward)}
+                                                disabled={!canAfford}
+                                                className={`relative w-full text-left p-4 rounded-2xl border transition-all duration-300 group overflow-hidden ${
+                                                    canAfford 
+                                                    ? 'bg-white border-sky-200 hover:border-sky-400 hover:shadow-lg shadow-sm' 
+                                                    : 'bg-slate-50 border-slate-100 opacity-60 cursor-not-allowed'
+                                                }`}
+                                            >
+                                                <div className="flex justify-between items-center z-10 relative">
+                                                    <span className="font-bold text-slate-700 group-hover:text-sky-700">{reward.title}</span>
+                                                    <div className={`px-3 py-1 rounded-full text-sm font-bold flex items-center gap-1 ${canAfford ? 'bg-sky-100 text-sky-700' : 'bg-slate-200 text-slate-500'}`}>
+                                                        {reward.cost} <Icons.Star size={12} fill="currentColor" />
+                                                    </div>
+                                                </div>
+                                                
+                                                <div 
+                                                    onClick={(e) => { e.stopPropagation(); deleteReward(reward.id); }}
+                                                    className="absolute top-0 right-0 p-1 opacity-0 group-hover:opacity-100 hover:bg-red-50 text-slate-300 hover:text-red-400 rounded-bl-xl transition-all z-20"
+                                                >
+                                                    <Icons.Trash2 size={14} />
+                                                </div>
+                                                
+                                                {/* Barra de progreso visual si alcanza */}
+                                                {canAfford && (
+                                                    <div className="absolute bottom-0 left-0 h-1 bg-sky-400 w-0 group-hover:w-full transition-all duration-500"></div>
+                                                )}
+                                            </button>
+                                        );
+                                    })}
+
+                                    {rewards.length === 0 && (
+                                        <div className="text-center py-6 text-sky-300 text-sm italic border-2 border-dashed border-sky-100 rounded-2xl">
+                                            Define tus premios aquí 🎁
+                                        </div>
+                                    )}
+                                </div>
+
+                                {/* Input Nueva Recompensa */}
+                                <form onSubmit={handleAddReward} className="bg-sky-50 p-3 rounded-2xl flex gap-2 items-center border border-sky-100">
+                                    <input
+                                        type="text"
+                                        placeholder="Nuevo premio..."
+                                        className="flex-1 bg-transparent px-2 text-sky-900 placeholder:text-sky-300 outline-none text-sm font-medium"
+                                        value={newReward}
+                                        onChange={(e) => setNewReward(e.target.value)}
+                                    />
+                                    <div className="flex items-center gap-1 bg-white px-2 py-1 rounded-lg border border-sky-100 shadow-sm">
+                                        <input
+                                            type="number"
+                                            className="w-10 text-center outline-none text-sky-700 font-bold text-sm"
+                                            value={newRewardCost}
+                                            onChange={(e) => setNewRewardCost(e.target.value)}
+                                            min="1"
+                                        />
+                                        <Icons.Star size={10} className="text-sky-300" fill="currentColor" />
+                                    </div>
+                                    <button 
+                                        type="submit"
+                                        className="bg-sky-400 hover:bg-sky-500 text-white p-2 rounded-xl transition-colors shadow-sm"
+                                        disabled={!newReward.trim()}
+                                    >
+                                        <Icons.Plus size={16} />
+                                    </button>
+                                </form>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            );
+        }
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<App />);
+    </script>
+</body>
+</html>
